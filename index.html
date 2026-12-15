@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#090c12" />
+    <meta name="description" content="AURORA — an independent WebGPU rendering engine." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>AURORA — WebGPU Renderer</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="AURORA home">
+          <span class="brand-mark">A</span>
+          <span>AURORA<span class="brand-sub">RENDERING SYSTEMS</span></span>
+        </a>
+        <div class="build-tag"><span class="status-dot"></span> ENGINE PREVIEW <span class="tag-divider">/</span> 0.1.0</div>
+      </header>
+      <section class="viewport" aria-label="Live 3D rendering">
+        <canvas id="aurora-canvas" aria-label="Rotating procedural 3D model"></canvas>
+        <div id="engine-status" class="engine-status" role="status">Initializing WebGPU…</div>
+        <div class="canvas-caption"><span class="caption-line"></span> PROCEDURAL STUDY 001 <span class="caption-divider">·</span> PARAMETRIC KNOT</div>
+        <div class="frame-readout"><span id="fps-readout">-- FPS</span><span id="gpu-readout">WEBGPU</span></div>
+      </section>
+      <footer class="footer">
+        <div>
+          <span class="footer-label">FOUNDATION</span>
+          <span class="footer-value">PBR LIGHTING <i>·</i> DEPTH <i>·</i> SHADOW MAPS</span>
+        </div>
+        <div class="footer-note">Drag not required <span class="footer-star">✳</span> rendered in real time</div>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
