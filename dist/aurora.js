@@ -1077,6 +1077,114 @@ function multiplyMatrices(a, b) {
 	for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
 	return out;
 }
+// src/geometry/draw.ts
+var Vertex = class {
+	position;
+	normal;
+	uv;
+	constructor(position, attributes = {}) {
+		if (position.length !== 3 || !position.every(Number.isFinite)) throw new TypeError("Vertex position must contain three finite numbers.");
+		if (attributes.normal && (attributes.normal.length !== 3 || !attributes.normal.every(Number.isFinite))) throw new TypeError("Vertex normal must contain three finite numbers.");
+		if (attributes.uv && (attributes.uv.length !== 2 || !attributes.uv.every(Number.isFinite))) throw new TypeError("Vertex UV must contain two finite numbers.");
+		this.position = [
+			position[0],
+			position[1],
+			position[2]
+		];
+		this.normal = attributes.normal && [
+			attributes.normal[0],
+			attributes.normal[1],
+			attributes.normal[2]
+		];
+		this.uv = attributes.uv && [attributes.uv[0], attributes.uv[1]];
+	}
+};
+var Triangle = class {
+	vertices;
+	constructor(a, b, c) {
+		if (!(a instanceof Vertex) || !(b instanceof Vertex) || !(c instanceof Vertex)) throw new TypeError("Triangle corners must be created with Aurora.createVertex.");
+		if (a === b || b === c || c === a) throw new TypeError("A triangle must use three distinct vertices.");
+		this.vertices = [
+			a,
+			b,
+			c
+		];
+	}
+};
+var DrawBuilder = class {
+	vertices = [];
+	vertexIndices = /* @__PURE__ */ new Map();
+	indices = [];
+	addVertex(vertex) {
+		this.register(vertex);
+		return this;
+	}
+	addTriangle(triangleOrA, b, c) {
+		const triangle = triangleOrA instanceof Triangle ? triangleOrA : new Triangle(triangleOrA, requireVertex(b), requireVertex(c));
+		for (const vertex of triangle.vertices) this.indices.push(this.register(vertex));
+		return this;
+	}
+	addFace(vertices) {
+		if (vertices.length < 3) throw new RangeError("A face needs at least three vertices.");
+		for (let i = 1; i < vertices.length - 1; i++) this.addTriangle(vertices[0], vertices[i], vertices[i + 1]);
+		return this;
+	}
+	build() {
+		if (this.indices.length === 0) throw new Error("Cannot build a draw without triangles or faces.");
+		const positions = new Float32Array(this.vertices.length * 3);
+		const hasCompleteNormals = this.vertices.every((vertex) => vertex.normal !== void 0);
+		const hasCompleteUvs = this.vertices.every((vertex) => vertex.uv !== void 0);
+		const normals = hasCompleteNormals ? new Float32Array(this.vertices.length * 3) : void 0;
+		const uvs = hasCompleteUvs ? new Float32Array(this.vertices.length * 2) : void 0;
+		this.vertices.forEach((vertex, index) => {
+			positions.set(vertex.position, index * 3);
+			if (normals && vertex.normal) normals.set(vertex.normal, index * 3);
+			if (uvs && vertex.uv) uvs.set(vertex.uv, index * 2);
+		});
+		return validateGeometry({
+			positions,
+			indices: this.indices,
+			normals,
+			uvs
+		});
+	}
+	createMesh(material) {
+		const mesh = new Mesh(this.build());
+		if (material) mesh.material = material;
+		return mesh;
+	}
+	register(vertex) {
+		if (!(vertex instanceof Vertex)) throw new TypeError("Draw vertices must be created with Aurora.createVertex.");
+		const existing = this.vertexIndices.get(vertex);
+		if (existing !== void 0) return existing;
+		const index = this.vertices.length;
+		this.vertices.push(vertex);
+		this.vertexIndices.set(vertex, index);
+		return index;
+	}
+};
+function createVertex(positionOrX, yOrAttributes, z, attributes) {
+	if (typeof positionOrX === "number") {
+		if (typeof yOrAttributes !== "number" || z === void 0) throw new TypeError("createVertex(x, y, z) requires three coordinates.");
+		return new Vertex([
+			positionOrX,
+			yOrAttributes,
+			z
+		], attributes);
+	}
+	if (typeof yOrAttributes === "number") throw new TypeError("createVertex(position) expects an optional attributes object.");
+	return new Vertex(positionOrX, yOrAttributes);
+}
+function createTriangle(a, b, c) {
+	return new Triangle(a, b, c);
+}
+function createDraw() {
+	return new DrawBuilder();
+}
+function requireVertex(vertex) {
+	if (!vertex) throw new TypeError("createTriangle needs three vertices.");
+	return vertex;
+}
 // src/lighting/directional-light.ts
 var DirectionalLight = class {
 	direction;
@@ -1141,11 +1249,16 @@ var WebGPUContext = class WebGPUContext {
 			throw new Error("The browser could not create a WebGPU canvas context.");
 		}
 		const format = navigator.gpu.getPreferredCanvasFormat();
-		context.configure({
-			device,
-			format,
-			alphaMode: "opaque"
-		});
+		try {
+			context.configure({
+				device,
+				format,
+				alphaMode: "opaque"
+			});
+		} catch (error) {
+			device.destroy();
+			throw new Error("The browser could not configure the WebGPU canvas context.", { cause: error });
+		}
 		return new WebGPUContext(device, context, format);
 	}
 	createBuffer(data, usage) {
@@ -1373,6 +1486,7 @@ var MATERIAL_TEXTURE_SLOTS = [
 var Renderer = class Renderer {
 	deviceLost;
 	onDeviceLost;
+	onGPUError;
 	gpu;
 	shadowTexture;
 	shadowView;
@@ -1397,6 +1511,10 @@ var Renderer = class Renderer {
 	fallbackOcclusion;
 	fallbackEmissive;
 	fallbackEnvironment;
+	shaderModules;
+	uncapturedErrorHandler = (event) => {
+		this.onGPUError?.(event.error.message);
+	};
 	shadowSize = 2048;
 	depthTexture;
 	depthView;
@@ -1438,6 +1556,11 @@ var Renderer = class Renderer {
 		const shadowModule = device.createShaderModule({ code: shadowShader });
 		const pbrModule = device.createShaderModule({ code: pbrShader });
 		const mipmapModule = device.createShaderModule({ code: mipmapShader });
+		this.shaderModules = [
+			shadowModule,
+			pbrModule,
+			mipmapModule
+		];
 		this.shadowBindGroupLayout = device.createBindGroupLayout({ entries: [{
 			binding: 0,
 			visibility: GPUShaderStage.VERTEX,
@@ -1567,15 +1690,38 @@ var Renderer = class Renderer {
 			255
 		], "rgba8unorm-srgb");
 		this.resize(canvas);
+		device.addEventListener("uncapturederror", this.uncapturedErrorHandler);
 	}
 	static async create(canvas) {
 		const gpu = await WebGPUContext.create(canvas);
+		gpu.device.pushErrorScope("validation");
+		let renderer;
 		try {
-			return new Renderer(canvas, gpu);
+			renderer = new Renderer(canvas, gpu);
 		} catch (error) {
+			const validationError = await gpu.device.popErrorScope();
 			gpu.destroy();
+			if (validationError) throw new Error(`WebGPU renderer initialization failed: ${validationError.message}`, { cause: error });
 			throw error;
 		}
+		const validationError = await gpu.device.popErrorScope();
+		let compilationMessages;
+		try {
+			compilationMessages = (await Promise.all(renderer.shaderModules.map((module) => module.getCompilationInfo()))).flatMap((info, index) => info.messages.filter((message) => message.type === "error").map((message) => `${[
+				"shadow",
+				"PBR",
+				"mipmap"
+			][index]} WGSL ${message.lineNum}:${message.linePos}: ${message.message}`));
+		} catch (error) {
+			renderer.destroy();
+			throw new Error("Unable to retrieve WebGPU shader compilation diagnostics.", { cause: error });
+		}
+		if (validationError || compilationMessages.length > 0) {
+			const details = [validationError?.message, ...compilationMessages].filter(Boolean).join("\n");
+			renderer.destroy();
+			throw new Error(`WebGPU renderer initialization failed:\n${details}`);
+		}
+		return renderer;
 	}
 	setEnvironment(texture, intensity = 1) {
 		if (!Number.isFinite(intensity) || intensity < 0) throw new RangeError("Environment intensity must be a non-negative finite number.");
@@ -1678,6 +1824,7 @@ var Renderer = class Renderer {
 	destroy() {
 		if (this.destroyed) return;
 		this.destroyed = true;
+		this.gpu.device.removeEventListener("uncapturederror", this.uncapturedErrorHandler);
 		for (const buffers of this.meshCache.values()) this.destroyMeshBuffers(buffers);
 		this.meshCache.clear();
 		this.shadowTexture.destroy();
@@ -2529,6 +2676,9 @@ var Aurora = {
 	},
 	createCustomGeometry,
 	createParametricSurface,
+	createDraw,
+	createTriangle,
+	createVertex,
 	createMesh: (geometry) => new Mesh(geometry),
 	updateGeometry: (mesh, geometry) => mesh.updateGeometry(geometry),
 	createTexture: (url, options, signal) => TextureAsset.load(url, options, signal),
@@ -2537,4 +2687,4 @@ var Aurora = {
 	render: (renderer, scene, camera, light) => renderer.render(scene, camera, light),
 	setEnvironment: (renderer, texture, intensity) => renderer.setEnvironment(texture, intensity)
 };
-export { Aurora, Camera, DirectionalLight, Material, Mesh, Renderer, Scene, SceneNode, TextureAsset };
+export { Aurora, Camera, DirectionalLight, DrawBuilder, Material, Mesh, Renderer, Scene, SceneNode, TextureAsset, Triangle, Vertex };

@@ -57,13 +57,27 @@ Aurora.render(renderer, scene, camera, light);
 
 `Mesh.updateGeometry(data)` and `Aurora.updateGeometry(mesh, data)` validate replacement geometry and advance its revision. Scene nodes can contain child nodes and meshes; world transforms are composed while traversing the hierarchy.
 
+For indexed modeling, `Aurora.createVertex(position, attributes?)` (or `createVertex(x, y, z, attributes?)`) creates a vertex, `Aurora.createTriangle(a, b, c)` creates a triangle, and `Aurora.createDraw()` creates a geometry builder:
+
+```ts
+const draw = Aurora.createDraw();
+const a = Aurora.createVertex([-1, -1, 0]);
+const b = Aurora.createVertex([1, -1, 0]);
+const c = Aurora.createVertex([0, 1, 0]);
+draw.addTriangle(Aurora.createTriangle(a, b, c));
+const mesh = draw.createMesh(Aurora.createMaterial({ baseColor: "#e5a84b" }));
+scene.add(mesh);
+```
+
+Vertices can include `normal` and `uv` attributes. Normals are generated if any vertex omits one; UVs are generated if any vertex omits UVs. `addFace(vertices)` triangulates a convex polygon as a fan. Vertices shared across faces receive smoothed generated normals; duplicate vertices at face boundaries for flat shading. `build()` returns validated indexed geometry, and `createMesh(material?)` builds that geometry directly into a mesh.
+
 ## Materials, textures, and lighting
 
 Materials support linear base-color factors, metallic and roughness factors, emissive color, opacity/alpha mode, and base-color, tangent-space normal, metallic-roughness, ambient-occlusion, and emissive maps. `TextureAsset.load` (or `Aurora.createTexture`) decodes browser-supported image formats. Textures have configurable min/mag/mipmap filters and repeat, mirror-repeat, or clamp addressing. The renderer uploads color maps as sRGB, data maps as linear, builds mip levels on the GPU, caches uploads, and releases textures no longer referenced by the active scene.
 
 The WGSL forward shader uses GGX metallic-roughness direct lighting, normal-map shading, ambient-occlusion/emissive maps, roughness-dependent equirectangular environment reflections, ACES-style tone mapping, alpha masking/blending, and 3x3 comparison-filtered directional shadows. Assign an equirectangular texture with `renderer.setEnvironment(texture, intensity)` or `Aurora.setEnvironment(renderer, texture, intensity)`. Environment lighting is a direct environment lookup, not a prefiltered BRDF/irradiance solution.
 
-The renderer reuses mesh buffers, updates existing allocations when geometry changes, releases removed mesh resources, and exposes `renderer.deviceLost` plus `renderer.isDeviceLost`. On device loss, rendering stops; create a new renderer/device and re-upload resources to resume.
+The renderer reuses mesh buffers, updates existing allocations when geometry changes, releases removed mesh resources, and exposes `renderer.deviceLost` plus `renderer.isDeviceLost`. Shader compilation and WebGPU pipeline validation errors reject renderer creation with their diagnostic details. Runtime uncaptured GPU errors and device loss are exposed through `renderer.onGPUError` and `renderer.onDeviceLost`. On device loss, rendering stops; create a new renderer/device and re-upload resources to resume.
 
 ## glTF and GLB
 

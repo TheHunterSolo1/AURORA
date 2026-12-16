@@ -17,6 +17,15 @@ async function start(
 ): Promise<void> {
   try {
     const renderer = await Aurora.createRenderer(canvas);
+    let stopped = false;
+    renderer.onGPUError = (message) => {
+      stopped = true;
+      reportError(status, `WebGPU error: ${message}`);
+    };
+    renderer.onDeviceLost = ({ reason, message }) => {
+      stopped = true;
+      reportError(status, `WebGPU device lost (${reason}): ${message || "No additional details."}`);
+    };
     const scene = Aurora.createScene();
     const camera = Aurora.createCamera();
     const light = Aurora.createDirectionalLight();
@@ -32,9 +41,16 @@ async function start(
     status.textContent = "WEBGPU READY  ·  DIRECTIONAL SHADOWS ACTIVE";
     status.classList.add("ready");
     const frame = (now: number): void => {
+      if (stopped) return;
       knot.modelMatrix.set(multiply(translation(0, 0.1, 0), rotationY(now * 0.00022)));
-      const fps = Aurora.render(renderer, scene, camera, light);
-      if (fps !== undefined) fpsReadout.textContent = `${fps} FPS`;
+      try {
+        const fps = Aurora.render(renderer, scene, camera, light);
+        if (fps !== undefined) fpsReadout.textContent = `${fps} FPS`;
+      } catch (error) {
+        stopped = true;
+        reportError(status, error instanceof Error ? error.message : "An unknown error interrupted rendering.");
+        return;
+      }
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -44,11 +60,16 @@ async function start(
     }, { once: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "An unknown error prevented WebGPU initialization.";
-    status.textContent = message;
-    status.classList.add("error");
-    document.querySelector("#gpu-readout")!.textContent = "UNAVAILABLE";
-    console.error("AURORA initialization failed:", error);
+    reportError(status, message);
   }
 }
 
 void start(canvas, status, fpsReadout);
+
+function reportError(status: HTMLDivElement, message: string): void {
+  status.textContent = message;
+  status.classList.remove("ready");
+  status.classList.add("error");
+  document.querySelector("#gpu-readout")!.textContent = "UNAVAILABLE";
+  console.error("AURORA rendering failed:", message);
+}

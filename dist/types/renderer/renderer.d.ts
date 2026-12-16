@@ -4,6 +4,7 @@ import { TextureAsset } from "../textures/texture.ts";
 export declare class Renderer {
     readonly deviceLost: Promise<DeviceLossInfo>;
     onDeviceLost?: (info: DeviceLossInfo) => void;
+    onGPUError?: (message: string) => void;
     private readonly gpu;
     private readonly shadowTexture;
     private readonly shadowView;
@@ -28,6 +29,8 @@ export declare class Renderer {
     private readonly fallbackOcclusion;
     private readonly fallbackEmissive;
     private readonly fallbackEnvironment;
+    private readonly shaderModules;
+    private readonly uncapturedErrorHandler;
     private readonly shadowSize;
     private depthTexture;
     private depthView;

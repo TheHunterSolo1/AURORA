@@ -23,7 +23,12 @@ export class WebGPUContext {
       throw new Error("The browser could not create a WebGPU canvas context.");
     }
     const format = navigator.gpu.getPreferredCanvasFormat();
-    context.configure({ device, format, alphaMode: "opaque" });
+    try {
+      context.configure({ device, format, alphaMode: "opaque" });
+    } catch (error) {
+      device.destroy();
+      throw new Error("The browser could not configure the WebGPU canvas context.", { cause: error });
+    }
     return new WebGPUContext(device, context, format);
   }
 

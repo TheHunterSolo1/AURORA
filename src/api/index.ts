@@ -15,6 +15,7 @@ import {
   type ParametricSurfaceOptions,
   type PrimitiveOptions,
 } from "../geometry/geometry.ts";
+import { createDraw, createTriangle, createVertex } from "../geometry/draw.ts";
 import { DirectionalLight } from "../lighting/directional-light.ts";
 import { Material, Mesh, SceneNode, type MaterialOptions } from "../materials/material.ts";
 import { Renderer } from "../renderer/renderer.ts";
@@ -39,6 +40,9 @@ export const Aurora = {
   },
   createCustomGeometry,
   createParametricSurface,
+  createDraw,
+  createTriangle,
+  createVertex,
   createMesh: (geometry: GeometryData | GeometryInput): Mesh => new Mesh(geometry),
   updateGeometry: (mesh: Mesh, geometry: GeometryData | GeometryInput): void => mesh.updateGeometry(geometry),
   createTexture: (url: string, options?: TextureSamplerOptions, signal?: AbortSignal): Promise<TextureAsset> =>
@@ -52,6 +56,7 @@ export const Aurora = {
 };
 
 export { Camera, Scene, SceneNode, DirectionalLight, Material, Mesh, Renderer, TextureAsset };
+export { DrawBuilder, Triangle, Vertex } from "../geometry/draw.ts";
 export type { DeviceLossInfo } from "../renderer/renderer.ts";
 export type {
   GeometryData,
@@ -62,3 +67,4 @@ export type {
   MaterialOptions,
   TextureSamplerOptions,
 };
+export type { VertexAttributes, VertexNormal, VertexPosition, VertexUV } from "../geometry/draw.ts";

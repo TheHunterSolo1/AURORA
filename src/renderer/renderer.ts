@@ -38,6 +38,7 @@ const MATERIAL_TEXTURE_SLOTS = [
 export class Renderer {
   readonly deviceLost: Promise<DeviceLossInfo>;
   onDeviceLost?: (info: DeviceLossInfo) => void;
+  onGPUError?: (message: string) => void;
   private readonly gpu: WebGPUContext;
   private readonly shadowTexture: GPUTexture;
   private readonly shadowView: GPUTextureView;
@@ -62,6 +63,10 @@ export class Renderer {
   private readonly fallbackOcclusion: GpuTexture;
   private readonly fallbackEmissive: GpuTexture;
   private readonly fallbackEnvironment: GpuTexture;
+  private readonly shaderModules: GPUShaderModule[];
+  private readonly uncapturedErrorHandler = (event: GPUUncapturedErrorEvent): void => {
+    this.onGPUError?.(event.error.message);
+  };
   private readonly shadowSize = 2048;
   private depthTexture: GPUTexture | undefined;
   private depthView: GPUTextureView | undefined;
@@ -94,6 +99,7 @@ export class Renderer {
     const shadowModule = device.createShaderModule({ code: shadowShader });
     const pbrModule = device.createShaderModule({ code: pbrShader });
     const mipmapModule = device.createShaderModule({ code: mipmapShader });
+    this.shaderModules = [shadowModule, pbrModule, mipmapModule];
     this.shadowBindGroupLayout = device.createBindGroupLayout({
       entries: [{
         binding: 0,
@@ -145,16 +151,43 @@ export class Renderer {
     this.fallbackEmissive = this.createPixelTexture([255, 255, 255, 255], "rgba8unorm-srgb");
     this.fallbackEnvironment = this.createPixelTexture([48, 57, 73, 255], "rgba8unorm-srgb");
     this.resize(canvas);
+    device.addEventListener("uncapturederror", this.uncapturedErrorHandler);
   }
 
   static async create(canvas: HTMLCanvasElement): Promise<Renderer> {
     const gpu = await WebGPUContext.create(canvas);
+    gpu.device.pushErrorScope("validation");
+    let renderer: Renderer;
     try {
-      return new Renderer(canvas, gpu);
+      renderer = new Renderer(canvas, gpu);
     } catch (error) {
+      const validationError = await gpu.device.popErrorScope();
       gpu.destroy();
+      if (validationError) {
+        throw new Error(`WebGPU renderer initialization failed: ${validationError.message}`, { cause: error });
+      }
       throw error;
     }
+    const validationError = await gpu.device.popErrorScope();
+    let compilationMessages: string[];
+    try {
+      compilationMessages = (await Promise.all(renderer.shaderModules.map((module) => module.getCompilationInfo())))
+        .flatMap((info, index) => info.messages
+          .filter((message) => message.type === "error")
+          .map((message) => `${["shadow", "PBR", "mipmap"][index]} WGSL ${message.lineNum}:${message.linePos}: ${message.message}`));
+    } catch (error) {
+      renderer.destroy();
+      throw new Error("Unable to retrieve WebGPU shader compilation diagnostics.", { cause: error });
+    }
+    if (validationError || compilationMessages.length > 0) {
+      const details = [
+        validationError?.message,
+        ...compilationMessages,
+      ].filter(Boolean).join("\n");
+      renderer.destroy();
+      throw new Error(`WebGPU renderer initialization failed:\n${details}`);
+    }
+    return renderer;
   }
 
   setEnvironment(texture: TextureAsset | undefined, intensity = 1): void {
@@ -257,6 +290,7 @@ export class Renderer {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.gpu.device.removeEventListener("uncapturederror", this.uncapturedErrorHandler);
     for (const buffers of this.meshCache.values()) this.destroyMeshBuffers(buffers);
     this.meshCache.clear();
     this.shadowTexture.destroy();

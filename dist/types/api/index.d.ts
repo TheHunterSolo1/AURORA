@@ -1,5 +1,6 @@
 import { Scene, Camera } from "../core/scene.ts";
 import { createCustomGeometry, createParametricSurface, type GeometryData, type GeometryInput, type KnotOptions, type ParametricSurfaceOptions, type PrimitiveOptions } from "../geometry/geometry.ts";
+import { createDraw, createTriangle, createVertex } from "../geometry/draw.ts";
 import { DirectionalLight } from "../lighting/directional-light.ts";
 import { Material, Mesh, SceneNode, type MaterialOptions } from "../materials/material.ts";
 import { Renderer } from "../renderer/renderer.ts";
@@ -13,6 +14,9 @@ export declare const Aurora: {
     generateGeometry: (kind: "box" | "sphere" | "cylinder" | "cone" | "torus" | "plane" | "torusKnot", options?: PrimitiveOptions) => GeometryData;
     createCustomGeometry: typeof createCustomGeometry;
     createParametricSurface: typeof createParametricSurface;
+    createDraw: typeof createDraw;
+    createTriangle: typeof createTriangle;
+    createVertex: typeof createVertex;
     createMesh: (geometry: GeometryData | GeometryInput) => Mesh;
     updateGeometry: (mesh: Mesh, geometry: GeometryData | GeometryInput) => void;
     createTexture: (url: string, options?: TextureSamplerOptions, signal?: AbortSignal) => Promise<TextureAsset>;
@@ -22,5 +26,7 @@ export declare const Aurora: {
     setEnvironment: (renderer: Renderer, texture: TextureAsset | undefined, intensity?: number) => void;
 };
 export { Camera, Scene, SceneNode, DirectionalLight, Material, Mesh, Renderer, TextureAsset };
+export { DrawBuilder, Triangle, Vertex } from "../geometry/draw.ts";
 export type { DeviceLossInfo } from "../renderer/renderer.ts";
 export type { GeometryData, GeometryInput, KnotOptions, ParametricSurfaceOptions, PrimitiveOptions, MaterialOptions, TextureSamplerOptions, };
+export type { VertexAttributes, VertexNormal, VertexPosition, VertexUV } from "../geometry/draw.ts";
