@@ -1,6 +1,6 @@
 # AURORA
 
-An independent browser rendering engine built on TypeScript, WebGPU, and WGSL. AURORA does not use Three.js or Babylon.js.
+AURORA is an independent browser rendering engine built with TypeScript, WebGPU, and WGSL. Its renderer does not use Three.js or Babylon.js.
 
 ## Run locally
 
@@ -9,25 +9,75 @@ npm install
 npm run dev
 ```
 
-Open the printed local URL in a browser with WebGPU enabled. The page renders a procedurally generated, high-resolution torus-knot mesh, a receiver plane, GGX metallic-roughness lighting, tone mapping, and a directional shadow map. On unsupported browsers, the page reports that WebGPU is unavailable instead of substituting a fake renderer.
+Open the printed URL in a browser with WebGPU enabled. The demo renders a procedural torus knot, a receiver plane, metallic-roughness PBR, and a directional shadow map. If WebGPU or a compatible adapter is unavailable, AURORA reports the reason instead of substituting a mock or WebGL renderer.
 
-Safari/WebGPU availability depends on the operating system version, device, and browser settings. This project has no WebGL fallback yet.
+WebGPU support in Safari depends on the device, OS release, and browser settings. This project has no WebGL fallback.
 
-## Implemented foundation
+## AURORA.js browser library
 
-- WebGPU adapter/device acquisition, canvas configuration, GPU buffer creation, and teardown.
-- Indexed position/normal geometry buffers and a procedural parametric torus knot.
-- WGSL depth-only shadow pass and depth-tested PBR forward pass.
-- Metallic-roughness GGX direct lighting, directional light, comparison-sampled shadows, and simple tone mapping.
-- Perspective camera, responsive canvas sizing, and a real-time rotating model.
-- Small public TypeScript API for scenes, cameras, lights, materials, geometry generation, meshes, and rendering.
+`npm run build` keeps the Vite development demo and emits the self-contained ES module bundles `dist/aurora.js` and `dist/aurora.min.js`, plus TypeScript declarations under `dist/types/`. The public package entry resolves to the same module and declarations.
 
-The demo is a rendering foundation, not a feature-complete engine. Unimplemented capabilities are intentionally not exposed as working APIs.
+After publishing the repository build artifacts, use the browser-native module import:
 
-## Roadmap
+```js
+import { Aurora } from "https://cdn.jsdelivr.net/gh/TheHunterSolo1/AURORA@main/dist/aurora.js";
 
-Next: geometry validation/editing and tests, then texture-backed materials and image loading. Later milestones can add glTF/GLB import, export, environment lighting, post-processing, animation, and platform-specific performance work. WebGL2 fallback, GPU culling, AO, SSR, bloom, and volumetrics are not implemented.
+const renderer = await Aurora.createRenderer(canvas);
+const scene = Aurora.createScene();
+const camera = Aurora.createCamera();
+```
 
-## Browser-hosted development
+For production deployments, pin the CDN URL to a release tag or commit instead of `main`. `examples/library.html` demonstrates loading the local generated module. The library bundle includes its WGSL shader source and has no Three.js, Babylon.js, or runtime bundler dependency.
 
-The Vite development server binds to all interfaces (`npm run dev -- --host 0.0.0.0`) for browser-based development environments. The renderer caps its initial device pixel ratio at 1.5 to reduce fill cost on mobile hardware.
+## Geometry and scene API
+
+```ts
+import { Aurora } from "./src/api/index.ts";
+
+const scene = Aurora.createScene();
+const camera = Aurora.createCamera();
+const light = Aurora.createDirectionalLight();
+const renderer = await Aurora.createRenderer(canvas);
+
+const mesh = Aurora.createMesh(Aurora.generateGeometry("sphere", {
+  radius: 1,
+  segments: 64,
+  heightSegments: 32,
+}));
+mesh.material = Aurora.createMaterial({
+  baseColor: "#b7c9dd",
+  metallic: 0.6,
+  roughness: 0.28,
+});
+scene.add(mesh);
+Aurora.render(renderer, scene, camera, light);
+```
+
+`generateGeometry` supports `box`, `sphere`, `cylinder`, `cone`, `torus`, `plane`, and `torusKnot`. `createCustomGeometry` accepts indexed positions and optional normals/UVs. Missing normals are generated from triangle faces and missing UVs use a bounds-based planar projection. `createParametricSurface` samples a callback over normalized U/V coordinates. Geometry validation rejects non-finite attributes, mismatched attribute lengths, invalid indices, and degenerate triangles; procedural generators also enforce a one-million-vertex allocation limit.
+
+`Mesh.updateGeometry(data)` and `Aurora.updateGeometry(mesh, data)` validate replacement geometry and advance its revision. Scene nodes can contain child nodes and meshes; world transforms are composed while traversing the hierarchy.
+
+## Materials, textures, and lighting
+
+Materials support linear base-color factors, metallic and roughness factors, emissive color, opacity/alpha mode, and base-color, tangent-space normal, metallic-roughness, ambient-occlusion, and emissive maps. `TextureAsset.load` (or `Aurora.createTexture`) decodes browser-supported image formats. Textures have configurable min/mag/mipmap filters and repeat, mirror-repeat, or clamp addressing. The renderer uploads color maps as sRGB, data maps as linear, builds mip levels on the GPU, caches uploads, and releases textures no longer referenced by the active scene.
+
+The WGSL forward shader uses GGX metallic-roughness direct lighting, normal-map shading, ambient-occlusion/emissive maps, roughness-dependent equirectangular environment reflections, ACES-style tone mapping, alpha masking/blending, and 3x3 comparison-filtered directional shadows. Assign an equirectangular texture with `renderer.setEnvironment(texture, intensity)` or `Aurora.setEnvironment(renderer, texture, intensity)`. Environment lighting is a direct environment lookup, not a prefiltered BRDF/irradiance solution.
+
+The renderer reuses mesh buffers, updates existing allocations when geometry changes, releases removed mesh resources, and exposes `renderer.deviceLost` plus `renderer.isDeviceLost`. On device loss, rendering stops; create a new renderer/device and re-upload resources to resume.
+
+## glTF and GLB
+
+`await Aurora.loadGLTF(url)` loads glTF 2.0 JSON or GLB files and returns a `Scene`. It handles external, data-URI, and GLB binary buffers; indexed triangle primitives; positions, normals, and `TEXCOORD_0`; generated normals/UVs when omitted; node matrices/TRS and parent-child hierarchy; and core PBR material factors, alpha mode, double-sided state, images, textures, and sampler settings.
+
+Import is intentionally scoped to the core triangle-mesh glTF 2.0 path. Required extensions, non-triangle primitive modes, nonzero material texCoord sets, and unsupported accessor types are rejected. Animation, skins, morph targets, Draco/meshopt compression, texture-transform extensions, additional UV sets, and other glTF extensions are not implemented. Import does not claim support for FBX or other model formats.
+
+## Development checks
+
+```sh
+npm test
+npm run build
+```
+
+Tests cover procedural topology and winding, attribute generation/validation, geometry updates, scene transforms, material factors, texture sampler configuration, and glTF/GLB parsing. They do not replace a real WebGPU browser/device rendering check.
+
+The Vite server binds to all interfaces for browser-hosted development. Canvas pixel ratio is capped at 1.5 to control mobile fill cost. Deferred features include WebGL2 fallback, GPU culling/instancing, animation, export, screen-space effects, and volumetrics.

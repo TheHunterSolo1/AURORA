@@ -1,18 +1,39 @@
-import { lookAt, perspective, type Mat4, type Vec3 } from "./math";
-import type { Mesh } from "../materials/material";
+import { lookAt, perspective, type Vec3 } from "./math.ts";
+import { Mesh, SceneNode } from "../materials/material.ts";
+import { multiply, type Mat4 } from "./math.ts";
 
 export class Scene {
-  readonly meshes: Mesh[] = [];
+  readonly nodes: SceneNode[] = [];
 
-  add(mesh: Mesh): this {
-    this.meshes.push(mesh);
+  add(node: SceneNode): this {
+    node.parent?.remove(node);
+    const currentIndex = this.nodes.indexOf(node);
+    if (currentIndex >= 0) this.nodes.splice(currentIndex, 1);
+    this.nodes.push(node);
     return this;
   }
 
-  remove(mesh: Mesh): this {
-    const index = this.meshes.indexOf(mesh);
-    if (index >= 0) this.meshes.splice(index, 1);
+  remove(node: SceneNode): this {
+    const index = this.nodes.indexOf(node);
+    if (index >= 0) this.nodes.splice(index, 1);
+    else node.parent?.remove(node);
     return this;
+  }
+
+  get meshes(): Mesh[] {
+    return this.getMeshTransforms().map(({ mesh }) => mesh);
+  }
+
+  getMeshTransforms(): Array<{ mesh: Mesh; worldMatrix: Mat4 }> {
+    const result: Array<{ mesh: Mesh; worldMatrix: Mat4 }> = [];
+    const visit = (node: SceneNode, parentMatrix: Mat4): void => {
+      const worldMatrix = multiply(parentMatrix, node.transform);
+      if (node instanceof Mesh) result.push({ mesh: node, worldMatrix });
+      for (const child of node.children) visit(child, worldMatrix);
+    };
+    const root = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    for (const node of this.nodes) visit(node, root);
+    return result;
   }
 }
 

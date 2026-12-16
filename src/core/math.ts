@@ -19,6 +19,56 @@ export function multiply(a: Mat4, b: Mat4): Mat4 {
   return out;
 }
 
+export function normalMatrix(matrix: Mat4): Mat4 {
+  const a = matrix[0], b = matrix[4], c = matrix[8];
+  const d = matrix[1], e = matrix[5], f = matrix[9];
+  const g = matrix[2], h = matrix[6], i = matrix[10];
+  const A = e * i - f * h;
+  const B = f * g - d * i;
+  const C = d * h - e * g;
+  const determinant = a * A + b * B + c * C;
+  if (determinant === 0 || !Number.isFinite(determinant)) throw new RangeError("Cannot calculate a normal matrix for a singular transform.");
+  const inverse = 1 / determinant;
+  return new Float32Array([
+    A * inverse, (c * h - b * i) * inverse, (b * f - c * e) * inverse, 0,
+    B * inverse, (a * i - c * g) * inverse, (c * d - a * f) * inverse, 0,
+    C * inverse, (b * g - a * h) * inverse, (a * e - b * d) * inverse, 0,
+    0, 0, 0, 1,
+  ]);
+}
+
+export function composeTransform(
+  translation: Vec3 = [0, 0, 0],
+  rotation: readonly [number, number, number, number] = [0, 0, 0, 1],
+  scale: Vec3 = [1, 1, 1],
+): Mat4 {
+  if (![...translation, ...rotation, ...scale].every(Number.isFinite)) {
+    throw new TypeError("Transform components must be finite.");
+  }
+  const rotationLength = Math.hypot(...rotation);
+  if (rotationLength === 0) throw new RangeError("Transform rotation quaternion cannot be zero.");
+  const [x, y, z, w] = rotation.map((component) => component / rotationLength);
+  const [sx, sy, sz] = scale;
+  return new Float32Array([
+    (1 - 2 * (y * y + z * z)) * sx,
+    (2 * (x * y + z * w)) * sx,
+    (2 * (x * z - y * w)) * sx,
+    0,
+    (2 * (x * y - z * w)) * sy,
+    (1 - 2 * (x * x + z * z)) * sy,
+    (2 * (y * z + x * w)) * sy,
+    0,
+    (2 * (x * z + y * w)) * sz,
+    (2 * (y * z - x * w)) * sz,
+    (1 - 2 * (x * x + y * y)) * sz,
+    0,
+    translation[0],
+    translation[1],
+    translation[2],
+    1,
+  ]);
+}
+
 export function perspective(fov: number, aspect: number, near: number, far: number): Mat4 {
   const f = 1 / Math.tan(fov / 2);
   const range = 1 / (near - far);

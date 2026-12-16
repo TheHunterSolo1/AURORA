@@ -1,4 +1,4 @@
-import { lookAt, orthographic, multiply, type Mat4, type Vec3 } from "../core/math";
+import { lookAt, orthographic, multiply, type Mat4, type Vec3 } from "../core/math.ts";
 
 export class DirectionalLight {
   readonly direction: Vec3;

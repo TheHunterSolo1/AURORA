@@ -1,6 +1,6 @@
 import "./styles.css";
-import { Aurora } from "./api";
-import { rotationY, translation, multiply } from "./core/math";
+import { Aurora } from "./api/index.ts";
+import { rotationY, translation, multiply } from "./core/math.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#aurora-canvas");
 const status = document.querySelector<HTMLDivElement>("#engine-status");

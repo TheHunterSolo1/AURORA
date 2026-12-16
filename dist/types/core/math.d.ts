@@ -1,0 +1,11 @@
+export type Vec3 = readonly [number, number, number];
+export type Mat4 = Float32Array;
+export declare function identity(): Mat4;
+export declare function multiply(a: Mat4, b: Mat4): Mat4;
+export declare function normalMatrix(matrix: Mat4): Mat4;
+export declare function composeTransform(translation?: Vec3, rotation?: readonly [number, number, number, number], scale?: Vec3): Mat4;
+export declare function perspective(fov: number, aspect: number, near: number, far: number): Mat4;
+export declare function lookAt(eye: Vec3, target: Vec3, up: Vec3): Mat4;
+export declare function orthographic(left: number, right: number, bottom: number, top: number, near: number, far: number): Mat4;
+export declare function rotationY(angle: number): Mat4;
+export declare function translation(x: number, y: number, z: number): Mat4;

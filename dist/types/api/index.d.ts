@@ -1,0 +1,26 @@
+import { Scene, Camera } from "../core/scene.ts";
+import { createCustomGeometry, createParametricSurface, type GeometryData, type GeometryInput, type KnotOptions, type ParametricSurfaceOptions, type PrimitiveOptions } from "../geometry/geometry.ts";
+import { DirectionalLight } from "../lighting/directional-light.ts";
+import { Material, Mesh, SceneNode, type MaterialOptions } from "../materials/material.ts";
+import { Renderer } from "../renderer/renderer.ts";
+import { loadGLTF } from "../models/gltf.ts";
+import { TextureAsset, type TextureSamplerOptions } from "../textures/texture.ts";
+export declare const Aurora: {
+    createScene: () => Scene;
+    createCamera: (options?: ConstructorParameters<typeof Camera>[0]) => Camera;
+    createDirectionalLight: (options?: ConstructorParameters<typeof DirectionalLight>[0]) => DirectionalLight;
+    createMaterial: (options?: MaterialOptions) => Material;
+    generateGeometry: (kind: "box" | "sphere" | "cylinder" | "cone" | "torus" | "plane" | "torusKnot", options?: PrimitiveOptions) => GeometryData;
+    createCustomGeometry: typeof createCustomGeometry;
+    createParametricSurface: typeof createParametricSurface;
+    createMesh: (geometry: GeometryData | GeometryInput) => Mesh;
+    updateGeometry: (mesh: Mesh, geometry: GeometryData | GeometryInput) => void;
+    createTexture: (url: string, options?: TextureSamplerOptions, signal?: AbortSignal) => Promise<TextureAsset>;
+    loadGLTF: typeof loadGLTF;
+    createRenderer: (canvas: HTMLCanvasElement) => Promise<Renderer>;
+    render: (renderer: Renderer, scene: Scene, camera: Camera, light: DirectionalLight) => number | undefined;
+    setEnvironment: (renderer: Renderer, texture: TextureAsset | undefined, intensity?: number) => void;
+};
+export { Camera, Scene, SceneNode, DirectionalLight, Material, Mesh, Renderer, TextureAsset };
+export type { DeviceLossInfo } from "../renderer/renderer.ts";
+export type { GeometryData, GeometryInput, KnotOptions, ParametricSurfaceOptions, PrimitiveOptions, MaterialOptions, TextureSamplerOptions, };

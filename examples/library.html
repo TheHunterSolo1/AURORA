@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090c12" />
+    <title>AURORA.js Browser Module Example</title>
+    <style>
+      html, body { width: 100%; height: 100%; margin: 0; background: #090c12; }
+      canvas { display: block; width: 100%; height: 100%; }
+      #status { position: fixed; top: 16px; left: 16px; color: #b7c9dd; font: 12px monospace; }
+    </style>
+  </head>
+  <body>
+    <canvas id="aurora"></canvas>
+    <output id="status">Starting AURORA.js…</output>
+    <script type="module">
+      import { Aurora } from "../dist/aurora.js";
+
+      const canvas = document.querySelector("#aurora");
+      const status = document.querySelector("#status");
+      try {
+        const renderer = await Aurora.createRenderer(canvas);
+        const scene = Aurora.createScene();
+        const camera = Aurora.createCamera();
+        const light = Aurora.createDirectionalLight();
+        const mesh = Aurora.createMesh(Aurora.generateGeometry("torus", {
+          majorRadius: 0.9,
+          tubeRadius: 0.28,
+          tubularSegments: 96,
+          radialSegments: 24,
+        }));
+        mesh.material = Aurora.createMaterial({ baseColor: "#a9c5e8", metallic: 0.72, roughness: 0.24 });
+        scene.add(mesh);
+        status.textContent = "AURORA.js · WebGPU";
+        const frame = (time) => {
+          mesh.modelMatrix[0] = Math.cos(time * 0.0003);
+          mesh.modelMatrix[2] = -Math.sin(time * 0.0003);
+          mesh.modelMatrix[8] = Math.sin(time * 0.0003);
+          mesh.modelMatrix[10] = Math.cos(time * 0.0003);
+          Aurora.render(renderer, scene, camera, light);
+          requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : String(error);
+      }
+    </script>
+  </body>
+</html>

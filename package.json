@@ -1,16 +1,38 @@
 {
   "name": "aurora-renderer",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "type": "module",
+  "files": [
+    "dist/aurora.js",
+    "dist/aurora.min.js",
+    "dist/types"
+  ],
+  "module": "./dist/aurora.js",
+  "browser": "./dist/aurora.js",
+  "types": "./dist/types/api/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/types/api/index.d.ts",
+      "import": "./dist/aurora.js"
+    },
+    "./aurora.min.js": "./dist/aurora.min.js"
+  },
+  "unpkg": "dist/aurora.min.js",
+  "jsdelivr": "dist/aurora.min.js",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run build:demo && npm run build:library && npm run build:types",
+    "build:demo": "vite build",
+    "build:library": "vite build --config vite.lib.config.ts --mode library && vite build --config vite.lib.config.ts --mode minified",
+    "build:types": "tsc --project tsconfig.types.json",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts"
   },
+  "dependencies": {
+    "@webgpu/types": "^0.1.74"
+  },
   "devDependencies": {
-    "@webgpu/types": "^0.1.74",
     "typescript": "^7.0.2",
     "vite": "^8.4.4"
   }
